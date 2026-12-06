@@ -11,8 +11,8 @@ android {
         applicationId = "com.onegamebooster"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
     }
 
     compileOptions {
@@ -20,4 +20,9 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+}
+
+dependencies {
+    // Bundled on-device ML Kit object detection model; no cloud inference required.
+    implementation("com.google.mlkit:object-detection:17.0.2")
 }
