@@ -23,6 +23,9 @@
                 android:value="Display refresh-rate indicator overlay" />
         </service>
         <activity
+            android:name=".MotionDemoActivity"
+            android:exported="false" />
+        <activity
             android:name=".MainActivity"
             android:exported="true">
             <intent-filter>
