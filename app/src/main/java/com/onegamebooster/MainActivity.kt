@@ -129,6 +129,16 @@ class MainActivity : Activity() {
         root.addView(overlayCard)
 
         addGap(root, 18)
+        root.addView(text("Захват экрана", 20f, Color.WHITE, true))
+        root.addView(text("Запись экрана в MP4 без звука. Android запросит системное разрешение; видео сохраняется в Movies/OneGameBooster.", 12f, muted))
+        addGap(root, 10)
+        val captureCard = card()
+        captureCard.addView(actionButton("Открыть захват экрана", "Начать или остановить запись экрана") {
+            startActivity(Intent(this, ScreenCaptureActivity::class.java))
+        })
+        root.addView(captureCard)
+
+        addGap(root, 18)
         root.addView(text("ИИ · анализ записи экрана", 20f, Color.WHITE, true))
         root.addView(text("Выбери запись экрана из галереи: ML Kit проверит кадры, распознает обычные объекты и покажет квадратные рамки в отдельном просмотрщике. До 50 кадров с интервалом 0,7 секунды.", 12f, muted))
         addGap(root, 10)
