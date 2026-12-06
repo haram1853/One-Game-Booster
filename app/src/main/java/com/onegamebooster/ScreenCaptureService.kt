@@ -282,10 +282,13 @@ class ScreenCaptureService : Service() {
     private fun drainEncoder(endOfStream: Boolean) {
         val codec = encoder ?: return
         val info = MediaCodec.BufferInfo()
+        var idleReads = 0
         while (true) {
-            val index = codec.dequeueOutputBuffer(info, 0)
+            val index = codec.dequeueOutputBuffer(info, if (endOfStream) 10_000 else 0)
             when {
-                index == MediaCodec.INFO_TRY_AGAIN_LATER -> return
+                index == MediaCodec.INFO_TRY_AGAIN_LATER -> {
+                    if (!endOfStream || ++idleReads > 100) return
+                }
                 index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                     if (muxerStarted) throw IllegalStateException("Формат видео изменился повторно")
                     videoTrack = muxer!!.addTrack(codec.outputFormat)
@@ -299,8 +302,9 @@ class ScreenCaptureService : Service() {
                         encoded.limit(info.offset + info.size)
                         muxer!!.writeSampleData(videoTrack, encoded, info)
                     }
+                    val eos = (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
                     codec.releaseOutputBuffer(index, false)
-                    if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) return
+                    if (eos) return
                 }
             }
         }
@@ -343,9 +347,16 @@ class ScreenCaptureService : Service() {
         runCatching { imageReader?.close() }
         imageReader = null
         runCatching {
-            encoder?.signalEndOfInputStream()
+            val codec = encoder
+            if (codec != null) {
+                val inputIndex = codec.dequeueInputBuffer(10_000)
+                if (inputIndex >= 0) {
+                    codec.queueInputBuffer(inputIndex, 0, 0, frameIndex * 1_000_000L / FPS_LIMIT,
+                        MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                }
+                drainEncoder(true)
+            }
         }
-        runCatching { drainEncoder(true) }
         runCatching { encoder?.stop() }
         runCatching { encoder?.release() }
         encoder = null
