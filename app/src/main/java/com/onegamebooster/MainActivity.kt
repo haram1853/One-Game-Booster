@@ -5,9 +5,9 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.os.Build
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
@@ -22,15 +22,16 @@ class MainActivity : Activity() {
     private val panel = Color.rgb(22, 29, 45)
     private val accent = Color.rgb(104, 151, 255)
     private val muted = Color.rgb(160, 174, 198)
-    private lateinit var root: LinearLayout
-    private var selectedFps = 120
-    private var selectedPackage: String? = null
-    private lateinit var fpsButtons: MutableList<TextView>
+    private lateinit var refreshText: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        selectedFps = getPreferences(0).getInt("fps_target", 120)
         buildScreen()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::refreshText.isInitialized) updateRefreshRate()
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
@@ -57,7 +58,7 @@ class MainActivity : Activity() {
 
     private fun buildScreen() {
         val scroll = ScrollView(this).apply { setBackgroundColor(bg) }
-        root = LinearLayout(this).apply {
+        val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(26), dp(18), dp(30))
             setBackgroundColor(bg)
@@ -76,43 +77,24 @@ class MainActivity : Activity() {
         addGap(status, 8)
         status.addView(text("Samsung Galaxy • игровой профиль", 17f, Color.WHITE, true))
         status.addView(text("Без Root · настройки применяются средствами Android", 12f, muted))
+        addGap(status, 10)
+        status.addView(text("Целевой профиль: до 120 FPS", 17f, accent, true))
+        status.addView(text("Профиль фиксированный. Приложение не может принудительно установить FPS в Fortnite: игровой лимит задаётся в самой игре.", 12f, muted))
         addGap(root)
         root.addView(status)
 
         addGap(root, 18)
-        root.addView(text("Целевой лимит FPS", 20f, Color.WHITE, true))
-        root.addView(text("Это желаемое значение профиля, не принудительная разблокировка FPS.", 12f, muted))
-        addGap(root, 10)
-        val fpsCard = card()
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        fpsButtons = mutableListOf()
-        listOf(30, 60, 90, 120).forEach { fps ->
-            val b = text("$fps", 16f, Color.WHITE, true).apply {
-                gravity = Gravity.CENTER
-                setPadding(dp(12), dp(13), dp(12), dp(13))
-                setOnClickListener {
-                    selectedFps = fps
-                    getPreferences(0).edit().putInt("fps_target", fps).apply()
-                    updateFpsButtons()
-                    Toast.makeText(this@MainActivity, "Целевой профиль: $fps FPS", Toast.LENGTH_SHORT).show()
-                }
-            }
-            fpsButtons.add(b)
-            val lp = LinearLayout.LayoutParams(0, dp(48), 1f)
-            lp.marginEnd = dp(5)
-            row.addView(b, lp)
-        }
-        fpsCard.addView(row)
-        addGap(fpsCard, 8)
-        fpsCard.addView(text("Игра может ограничивать FPS самостоятельно. Реальная частота зависит от игры, экрана и температуры.", 12f, muted))
-        root.addView(fpsCard)
-        updateFpsButtons()
+        root.addView(text("Текущая частота экрана", 20f, Color.WHITE, true))
+        refreshText = text("Проверяем…", 16f, accent, true)
+        root.addView(refreshText)
+        root.addView(text("Это частота дисплея в Гц, а не измерение FPS внутри Fortnite.", 12f, muted))
+        updateRefreshRate()
 
         addGap(root, 18)
         root.addView(text("Быстрая оптимизация", 20f, Color.WHITE, true))
         addGap(root, 10)
         val settings = card()
-        settings.addView(actionButton("Частота экрана до 120 Гц", "Открыть настройки дисплея") {
+        settings.addView(actionButton("Частота экрана", "Открыть настройки дисплея") {
             runCatching { startActivity(Intent(Settings.ACTION_DISPLAY_SETTINGS)) }
                 .onFailure { toast("Не удалось открыть настройки дисплея") }
         })
@@ -146,6 +128,16 @@ class MainActivity : Activity() {
         })
         root.addView(overlayCard)
 
+        addGap(root, 18)
+        root.addView(text("Демо компьютерного зрения", 20f, Color.WHITE, true))
+        root.addView(text("Тестовая сцена с пятью движущимися объектами и визуализацией их траекторий. Это автономная симуляция, она не захватывает экран и не анализирует Fortnite.", 12f, muted))
+        addGap(root, 10)
+        val demo = card()
+        demo.addView(actionButton("Открыть демо отслеживания", "Отдельный тестовый экран · до 5 объектов") {
+            startActivity(Intent(this, MotionDemoActivity::class.java))
+        })
+        root.addView(demo)
+
         addGap(root, 20)
         root.addView(text("Твои игры", 20f, Color.WHITE, true))
         root.addView(text("Найди игру и запускай её прямо отсюда.", 12f, muted))
@@ -168,7 +160,6 @@ class MainActivity : Activity() {
                     text = "Играть"
                     isAllCaps = false
                     setOnClickListener {
-                        selectedPackage = info.activityInfo.packageName
                         val intent = packageManager.getLaunchIntentForPackage(info.activityInfo.packageName)
                         if (intent != null) startActivity(intent) else toast("Не удалось запустить приложение")
                     }
@@ -181,14 +172,15 @@ class MainActivity : Activity() {
         }
         root.addView(games)
         addGap(root, 18)
-        root.addView(text("Важно: приложение не подменяет системный Game Booster и не может менять внутренний FPS-лимит игр. Оно сохраняет целевой профиль, помогает открыть системные настройки и запускает игры.", 12f, muted))
+        root.addView(text("Важно: One Game Booster не подменяет системный Game Booster, не меняет внутренний FPS-лимит игр и не показывает реальный FPS сторонней игры. Он отображает частоту экрана, открывает системные настройки и запускает игры.", 12f, muted))
     }
 
-    private fun updateFpsButtons() {
-        fpsButtons.forEachIndexed { index, view ->
-            val fps = listOf(30, 60, 90, 120)[index]
-            view.setBackgroundColor(if (fps == selectedFps) accent else Color.rgb(39, 49, 68))
-        }
+    private fun updateRefreshRate() {
+        val hz = runCatching {
+            @Suppress("DEPRECATION")
+            windowManager.defaultDisplay.refreshRate
+        }.getOrNull()
+        refreshText.text = if (hz != null && hz > 0f) "Сейчас: ${hz.toInt()} Гц" else "Частота экрана недоступна"
     }
 
     private fun actionButton(title: String, subtitle: String, action: () -> Unit): LinearLayout {
