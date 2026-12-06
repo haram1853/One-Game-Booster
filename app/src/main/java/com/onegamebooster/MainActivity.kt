@@ -7,6 +7,7 @@ import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.os.Build
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
@@ -124,6 +125,27 @@ class MainActivity : Activity() {
         settings.addView(actionButton("Настройки приложения", "Разрешения и использование батареи") { openAppDetails() })
         root.addView(settings)
 
+        addGap(root, 18)
+        root.addView(text("Индикатор частоты экрана", 20f, Color.WHITE, true))
+        root.addView(text("Показывает текущую частоту дисплея поверх игры — например, 120 Гц.", 12f, muted))
+        addGap(root, 10)
+        val overlayCard = card()
+        overlayCard.addView(actionButton("Включить плавающее окно", "Разрешить показ поверх других приложений") {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
+                val permissionIntent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
+                runCatching { startActivity(permissionIntent) }
+                    .onFailure { toast("Не удалось открыть разрешение") }
+            } else {
+                runCatching { startService(Intent(this, RefreshRateOverlayService::class.java)) }
+                    .onFailure { toast("Не удалось включить индикатор") }
+            }
+        })
+        addGap(overlayCard, 8)
+        overlayCard.addView(actionButton("Выключить плавающее окно", "Скрыть индикатор") {
+            stopService(Intent(this, RefreshRateOverlayService::class.java))
+        })
+        root.addView(overlayCard)
+
         addGap(root, 20)
         root.addView(text("Твои игры", 20f, Color.WHITE, true))
         root.addView(text("Найди игру и запускай её прямо отсюда.", 12f, muted))
@@ -131,7 +153,7 @@ class MainActivity : Activity() {
         val games = card()
         val apps = getLauncherApps()
         if (apps.isEmpty()) {
-            games.addView(text("Не удалось получить список запускаемых приложений.", 13f, muted))
+            games.addView(text("Игры не найдены. Android не пометил установленные приложения как игры.", 13f, muted))
         } else {
             apps.forEach { info ->
                 val label = info.loadLabel(packageManager).toString()
@@ -183,6 +205,7 @@ class MainActivity : Activity() {
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         @Suppress("DEPRECATION")
         return packageManager.queryIntentActivities(intent, PackageManager.MATCH_ALL)
+            .filter { it.activityInfo?.applicationInfo?.category == android.content.pm.ApplicationInfo.CATEGORY_GAME }
             .distinctBy { it.activityInfo.packageName }
             .sortedBy { it.loadLabel(packageManager).toString().lowercase() }
     }
