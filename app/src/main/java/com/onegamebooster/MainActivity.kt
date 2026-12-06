@@ -129,11 +129,11 @@ class MainActivity : Activity() {
         root.addView(overlayCard)
 
         addGap(root, 18)
-        root.addView(text("Настоящий ИИ · распознавание объектов", 20f, Color.WHITE, true))
-        root.addView(text("Локальная модель ML Kit анализирует выбранное тобой изображение, находит объекты и показывает тип, уверенность и координаты. Обработка выполняется на телефоне.", 12f, muted))
+        root.addView(text("ИИ · анализ записи экрана", 20f, Color.WHITE, true))
+        root.addView(text("Выбери запись экрана из галереи: ML Kit проверит кадры, распознает обычные объекты и покажет квадратные рамки в отдельном просмотрщике. До 50 кадров с интервалом 0,7 секунды.", 12f, muted))
         addGap(root, 10)
         val aiCard = card()
-        aiCard.addView(actionButton("Запустить ИИ-анализ", "Выбрать изображение · до 5 результатов на экране") {
+        aiCard.addView(actionButton("Проверить запись экрана", "Открыть ИИ-анализ видео или изображения") {
             startActivity(Intent(this, VisionAiActivity::class.java))
         })
         root.addView(aiCard)
@@ -171,7 +171,7 @@ class MainActivity : Activity() {
         }
         root.addView(games)
         addGap(root, 18)
-        root.addView(text("ИИ анализирует только выбранные изображения. Он не подключается к Fortnite, не ищет игроков в игре и не создаёт игровую подсветку.", 12f, muted))
+        root.addView(text("Анализ выполняется после записи, без игрового оверлея и без подсказок во время матча.", 12f, muted))
     }
 
     private fun updateRefreshRate() {
