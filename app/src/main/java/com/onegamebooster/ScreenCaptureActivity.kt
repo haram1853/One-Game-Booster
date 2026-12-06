@@ -1,21 +1,39 @@
 package com.onegamebooster
 
 import android.app.Activity
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.media.projection.MediaProjectionManager
+import android.os.Build
 import android.os.Bundle
+import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.graphics.Color
-import android.view.Gravity
 import android.widget.Toast
 
 class ScreenCaptureActivity : Activity() {
     private val requestCapture = 7104
     private lateinit var status: TextView
+    private lateinit var objectsText: TextView
     private lateinit var startButton: Button
     private lateinit var stopButton: Button
+    private var receiverRegistered = false
+
+    private val statusReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action != ScreenCaptureService.ACTION_STATUS) return
+            status.text = intent.getStringExtra(ScreenCaptureService.EXTRA_STATUS) ?: "Статус обновлён"
+            val objects = intent.getStringArrayListExtra(ScreenCaptureService.EXTRA_OBJECTS).orEmpty()
+            val fps = intent.getIntExtra(ScreenCaptureService.EXTRA_FPS, 0)
+            objectsText.text = if (objects.isEmpty()) "Объекты: пока не обнаружены" else
+                "Объекты: " + objects.joinToString(", ") + "\nFPS анализа: $fps"
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -25,31 +43,62 @@ class ScreenCaptureActivity : Activity() {
             setPadding(36, 36, 36, 36)
             setBackgroundColor(Color.rgb(10, 14, 24))
         }
-        root.addView(TextView(this).apply {
-            text = "Захват экрана"; textSize = 26f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+        val scroll = ScrollView(this)
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
+        content.addView(TextView(this).apply {
+            text = "Захват экрана · ONE AI"; textSize = 25f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
         })
-        root.addView(TextView(this).apply {
-            text = "Запись экрана в MP4 без звука. Android покажет системное окно подтверждения. Запись можно остановить здесь или через уведомление."
+        content.addView(TextView(this).apply {
+            text = "После системного разрешения Android одновременно начнутся запись MP4 и локальный анализ кадров. ИИ распознаёт обычные объекты; поиск игроков и противников не выполняется."
             textSize = 14f; setTextColor(Color.LTGRAY); gravity = Gravity.CENTER; setPadding(0, 20, 0, 20)
         })
         status = TextView(this).apply {
             text = "Готово к захвату"; textSize = 15f; setTextColor(Color.rgb(104, 151, 255)); gravity = Gravity.CENTER
         }
-        root.addView(status)
+        content.addView(status)
+        objectsText = TextView(this).apply {
+            text = "Объекты: ожидание анализа"; textSize = 14f; setTextColor(Color.rgb(185, 197, 218)); gravity = Gravity.CENTER; setPadding(0, 18, 0, 18)
+        }
+        content.addView(objectsText)
         startButton = Button(this).apply {
-            text = "Начать захват"; isAllCaps = false
+            text = "Начать захват + ИИ"; isAllCaps = false
             setOnClickListener { requestScreenCapture() }
         }
-        root.addView(startButton)
+        content.addView(startButton, LinearLayout.LayoutParams(-1, 52))
         stopButton = Button(this).apply {
-            text = "Остановить запись"; isAllCaps = false; isEnabled = false
+            text = "Остановить запись и ИИ"; isAllCaps = false; isEnabled = false
             setOnClickListener {
                 startService(Intent(this@ScreenCaptureActivity, ScreenCaptureService::class.java).setAction(ScreenCaptureService.ACTION_STOP))
                 setRecordingUi(false)
             }
         }
-        root.addView(stopButton)
+        content.addView(stopButton, LinearLayout.LayoutParams(-1, 52))
+        content.addView(Button(this).apply {
+            text = "Открыть анализ сохранённого видео"; isAllCaps = false
+            setOnClickListener { startActivity(Intent(this@ScreenCaptureActivity, VisionAiActivity::class.java)) }
+        }, LinearLayout.LayoutParams(-1, 48))
+        scroll.addView(content)
+        root.addView(scroll)
         setContentView(root)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val filter = IntentFilter(ScreenCaptureService.ACTION_STATUS)
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(statusReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        else {
+            @Suppress("DEPRECATION")
+            registerReceiver(statusReceiver, filter)
+        }
+        receiverRegistered = true
+    }
+
+    override fun onStop() {
+        if (receiverRegistered) {
+            runCatching { unregisterReceiver(statusReceiver) }
+            receiverRegistered = false
+        }
+        super.onStop()
     }
 
     private fun requestScreenCapture() {
@@ -71,7 +120,7 @@ class ScreenCaptureActivity : Activity() {
             putExtra(ScreenCaptureService.EXTRA_RESULT_DATA, data)
         }
         try {
-            if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(serviceIntent) else startService(serviceIntent)
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(serviceIntent) else startService(serviceIntent)
             setRecordingUi(true)
         } catch (_: Exception) {
             status.text = "Не удалось запустить захват"
@@ -82,6 +131,6 @@ class ScreenCaptureActivity : Activity() {
     private fun setRecordingUi(recording: Boolean) {
         startButton.isEnabled = !recording
         stopButton.isEnabled = recording
-        status.text = if (recording) "Захват экрана запущен" else "Захват остановлен"
+        if (!recording) status.text = "Захват остановлен"
     }
 }
