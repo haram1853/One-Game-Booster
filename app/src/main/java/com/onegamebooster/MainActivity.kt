@@ -79,7 +79,7 @@ class MainActivity : Activity() {
         status.addView(text("Без Root · настройки применяются средствами Android", 12f, muted))
         addGap(status, 10)
         status.addView(text("Целевой профиль: до 120 FPS", 17f, accent, true))
-        status.addView(text("Профиль фиксированный. Приложение не может принудительно установить FPS в Fortnite: игровой лимит задаётся в самой игре.", 12f, muted))
+        status.addView(text("Это целевой профиль, а не принудительная установка FPS. Игровой лимит задаётся в самой игре.", 12f, muted))
         addGap(root)
         root.addView(status)
 
@@ -108,8 +108,8 @@ class MainActivity : Activity() {
         root.addView(settings)
 
         addGap(root, 18)
-        root.addView(text("Индикатор частоты экрана", 20f, Color.WHITE, true))
-        root.addView(text("Показывает текущую частоту дисплея поверх игры — например, 120 Гц.", 12f, muted))
+        root.addView(text("Плавающая панель One UI", 20f, Color.WHITE, true))
+        root.addView(text("Компактное окно поверх приложений с частотой экрана и быстрым переходом к ИИ.", 12f, muted))
         addGap(root, 10)
         val overlayCard = card()
         overlayCard.addView(actionButton("Включить плавающее окно", "Разрешить показ поверх других приложений") {
@@ -123,20 +123,20 @@ class MainActivity : Activity() {
             }
         })
         addGap(overlayCard, 8)
-        overlayCard.addView(actionButton("Выключить плавающее окно", "Скрыть индикатор") {
+        overlayCard.addView(actionButton("Выключить плавающее окно", "Скрыть панель") {
             stopService(Intent(this, RefreshRateOverlayService::class.java))
         })
         root.addView(overlayCard)
 
         addGap(root, 18)
-        root.addView(text("Демо компьютерного зрения", 20f, Color.WHITE, true))
-        root.addView(text("Тестовая сцена с пятью движущимися объектами и визуализацией их траекторий. Это автономная симуляция, она не захватывает экран и не анализирует Fortnite.", 12f, muted))
+        root.addView(text("Настоящий ИИ · распознавание объектов", 20f, Color.WHITE, true))
+        root.addView(text("Локальная модель ML Kit анализирует выбранное тобой изображение, находит объекты и показывает тип, уверенность и координаты. Обработка выполняется на телефоне.", 12f, muted))
         addGap(root, 10)
-        val demo = card()
-        demo.addView(actionButton("Открыть демо отслеживания", "Отдельный тестовый экран · до 5 объектов") {
-            startActivity(Intent(this, MotionDemoActivity::class.java))
+        val aiCard = card()
+        aiCard.addView(actionButton("Запустить ИИ-анализ", "Выбрать изображение · до 5 результатов на экране") {
+            startActivity(Intent(this, VisionAiActivity::class.java))
         })
-        root.addView(demo)
+        root.addView(aiCard)
 
         addGap(root, 20)
         root.addView(text("Твои игры", 20f, Color.WHITE, true))
@@ -154,8 +154,7 @@ class MainActivity : Activity() {
                     gravity = Gravity.CENTER_VERTICAL
                     setPadding(0, dp(8), 0, dp(8))
                 }
-                val name = text(label, 15f, Color.WHITE, true)
-                line.addView(name, LinearLayout.LayoutParams(0, dp(44), 1f))
+                line.addView(text(label, 15f, Color.WHITE, true), LinearLayout.LayoutParams(0, dp(44), 1f))
                 val launch = Button(this).apply {
                     text = "Играть"
                     isAllCaps = false
@@ -166,13 +165,13 @@ class MainActivity : Activity() {
                 }
                 line.addView(launch)
                 games.addView(line)
-                val divider = View(this).apply { setBackgroundColor(Color.rgb(47, 57, 75)) }
-                games.addView(divider, LinearLayout.LayoutParams(-1, dp(1)))
+                games.addView(View(this).apply { setBackgroundColor(Color.rgb(47, 57, 75)) },
+                    LinearLayout.LayoutParams(-1, dp(1)))
             }
         }
         root.addView(games)
         addGap(root, 18)
-        root.addView(text("Важно: One Game Booster не подменяет системный Game Booster, не меняет внутренний FPS-лимит игр и не показывает реальный FPS сторонней игры. Он отображает частоту экрана, открывает системные настройки и запускает игры.", 12f, muted))
+        root.addView(text("ИИ анализирует только выбранные изображения. Он не подключается к Fortnite, не ищет игроков в игре и не создаёт игровую подсветку.", 12f, muted))
     }
 
     private fun updateRefreshRate() {
