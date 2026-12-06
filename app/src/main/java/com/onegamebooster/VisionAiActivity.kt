@@ -149,7 +149,7 @@ class VisionAiActivity : Activity() {
             .addOnSuccessListener { objects ->
                 val found = objects.map { item ->
                     val label = item.labels.maxByOrNull { it.confidence }
-                    Detection(item.boundingBox, label?.text ?: "Объект")
+                    Detection(RectF(item.boundingBox), label?.text ?: "Объект")
                 }
                 boxesView.setDetections(bitmap.width, bitmap.height, found)
                 statusText.text = "Готово · найдено объектов: ${objects.size}"
@@ -215,7 +215,7 @@ class VisionAiActivity : Activity() {
                 if (!processingVideo) return@addOnSuccessListener
                 val found = objects.map { item ->
                     val label = item.labels.maxByOrNull { it.confidence }
-                    Detection(item.boundingBox, label?.text ?: "Объект")
+                    Detection(RectF(item.boundingBox), label?.text ?: "Объект")
                 }
                 totalDetections += found.size
                 preview.setImageBitmap(bitmap)
