@@ -270,7 +270,7 @@ class ScreenCaptureService : Service() {
                     if (name.lowercase() in setOf("person", "people", "human", "player")) return@mapNotNull null
                     name
                 }.take(5)
-                sendStatus("ИИ: найдено объектов — ${labels.size}", labels, FPS_LIMIT)
+                sendStatus("ИИ: найдено объектов — ${labels.size}", labels, FPS_LIMIT / AI_EVERY_N_FRAMES)
             }
             .addOnFailureListener { sendStatus("ИИ: ошибка анализа") }
             .addOnCompleteListener {
