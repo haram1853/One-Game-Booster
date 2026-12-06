@@ -316,15 +316,23 @@ class ScreenCaptureService : Service() {
             putStringArrayListExtra(EXTRA_OBJECTS, ArrayList(objects))
             putExtra(EXTRA_FPS, fps)
         })
+        if (!stopped && projection != null) {
+            val summary = if (objects.isEmpty()) message else
+                "ИИ $fps FPS · " + objects.take(3).joinToString(", ")
+            runCatching {
+                (getSystemService(NOTIFICATION_SERVICE) as NotificationManager)
+                    .notify(NOTIFICATION_ID, buildNotification(summary))
+            }
+        }
     }
 
-    private fun buildNotification(): Notification {
+    private fun buildNotification(statusLine: String = "Идёт запись экрана и ИИ-анализ"): Notification {
         val stopIntent = Intent(this, ScreenCaptureService::class.java).setAction(ACTION_STOP)
         val pending = PendingIntent.getService(this, 7106, stopIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0)
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL_ID) else Notification.Builder(this)
         return builder.setContentTitle("One Game Booster")
-            .setContentText("Идёт запись экрана и ИИ-анализ")
+            .setContentText(statusLine)
             .setSmallIcon(android.R.drawable.presence_video_online)
             .setOngoing(true)
             .addAction(Notification.Action.Builder(null, "Остановить", pending).build())
