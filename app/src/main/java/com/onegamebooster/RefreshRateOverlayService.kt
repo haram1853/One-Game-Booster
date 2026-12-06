@@ -7,6 +7,7 @@ import android.app.Service
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
@@ -14,16 +15,19 @@ import android.os.IBinder
 import android.os.Looper
 import android.view.Gravity
 import android.view.WindowManager
+import android.widget.Button
+import android.widget.LinearLayout
 import android.widget.TextView
 
 class RefreshRateOverlayService : Service() {
     private lateinit var windowManager: WindowManager
-    private var indicator: TextView? = null
+    private var overlay: LinearLayout? = null
+    private var rateText: TextView? = null
     private val handler = Handler(Looper.getMainLooper())
     private val updateTask = object : Runnable {
         override fun run() {
             updateRate()
-            handler.postDelayed(this, 500L)
+            handler.postDelayed(this, 700L)
         }
     }
 
@@ -35,21 +39,86 @@ class RefreshRateOverlayService : Service() {
             stopSelf()
             return
         }
-        val badge = TextView(this).apply {
-            text = "-- Гц"
+        val density = resources.displayMetrics.density
+        fun dp(v: Int) = (v * density).toInt()
+        val bg = GradientDrawable().apply {
+            setColor(Color.argb(238, 20, 25, 38))
+            cornerRadius = dp(22).toFloat()
+            setStroke(dp(1), Color.rgb(78, 111, 178))
+        }
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(15), dp(12), dp(15), dp(12))
+            background = bg
+            elevation = dp(12).toFloat()
+        }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val title = TextView(this).apply {
+            text = "ONE AI  ·  GAME PANEL"
+            textSize = 11f
+            setTextColor(Color.rgb(151, 181, 255))
+            setTypeface(typeface, Typeface.BOLD)
+        }
+        header.addView(title, LinearLayout.LayoutParams(0, dp(24), 1f))
+        val close = TextView(this).apply {
+            text = "×"
+            textSize = 22f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            setOnClickListener { stopSelf() }
+        }
+        header.addView(close, LinearLayout.LayoutParams(dp(28), dp(28)))
+        root.addView(header)
+
+        val status = TextView(this).apply {
+            text = "●  ДЕМО-МОДУЛЬ ГОТОВ"
+            textSize = 12f
+            setTextColor(Color.rgb(116, 220, 177))
+            setPadding(0, dp(7), 0, dp(3))
+        }
+        root.addView(status)
+
+        val description = TextView(this).apply {
+            text = "Тестовое отслеживание объектов"
+            textSize = 12f
+            setTextColor(Color.rgb(196, 205, 222))
+        }
+        root.addView(description)
+
+        rateText = TextView(this).apply {
+            text = "-- Гц  ·  цель 120 FPS"
             textSize = 13f
             setTextColor(Color.WHITE)
-            setPadding(dp(11), dp(7), dp(11), dp(7))
-            background = GradientDrawable().apply {
-                setColor(Color.argb(220, 22, 29, 45))
-                cornerRadius = dp(18).toFloat()
-                setStroke(dp(1), Color.rgb(104, 151, 255))
-            }
-            elevation = dp(6).toFloat()
+            setPadding(0, dp(8), 0, dp(9))
+            setTypeface(typeface, Typeface.BOLD)
         }
-        indicator = badge
+        root.addView(rateText)
+
+        val demo = Button(this).apply {
+            text = "Открыть ИИ-демо"
+            isAllCaps = false
+            setOnClickListener {
+                val intent = Intent(this@RefreshRateOverlayService, MotionDemoActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                runCatching { startActivity(intent) }
+            }
+        }
+        root.addView(demo, LinearLayout.LayoutParams(-1, dp(42)))
+
+        val hint = TextView(this).apply {
+            text = "Панель не анализирует Fortnite и не ищет игроков."
+            textSize = 10f
+            setTextColor(Color.rgb(151, 161, 181))
+            setPadding(0, dp(7), 0, 0)
+        }
+        root.addView(hint)
+        overlay = root
+
         val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
+            dp(248),
             WindowManager.LayoutParams.WRAP_CONTENT,
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -57,15 +126,14 @@ class RefreshRateOverlayService : Service() {
                 @Suppress("DEPRECATION")
                 WindowManager.LayoutParams.TYPE_PHONE,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.END
-            x = dp(12)
-            y = dp(90)
+            x = dp(10)
+            y = dp(100)
         }
-        runCatching { windowManager.addView(badge, params) }
+        runCatching { windowManager.addView(root, params) }
             .onFailure { stopSelf() }
         handler.post(updateTask)
     }
@@ -75,13 +143,13 @@ class RefreshRateOverlayService : Service() {
             @Suppress("DEPRECATION")
             windowManager.defaultDisplay.refreshRate
         }.getOrNull()
-        indicator?.text = if (hz != null && hz > 0f) "${hz.toInt()} Гц" else "-- Гц"
+        rateText?.text = if (hz != null && hz > 0f) "${hz.toInt()} Гц  ·  цель 120 FPS" else "-- Гц  ·  цель 120 FPS"
     }
 
     private fun startAsForeground() {
         val channelId = "refresh_rate_overlay"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(channelId, "Индикатор частоты экрана", NotificationManager.IMPORTANCE_LOW)
+            val channel = NotificationChannel(channelId, "Плавающая панель One Game Booster", NotificationManager.IMPORTANCE_LOW)
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
         val notification = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -91,7 +159,7 @@ class RefreshRateOverlayService : Service() {
             Notification.Builder(this)
         }.setSmallIcon(android.R.drawable.ic_menu_info_details)
             .setContentTitle("One Game Booster")
-            .setContentText("Индикатор частоты экрана включён")
+            .setContentText("Плавающая панель включена")
             .setOngoing(true)
             .build()
         if (Build.VERSION.SDK_INT >= 34) {
@@ -105,8 +173,8 @@ class RefreshRateOverlayService : Service() {
 
     override fun onDestroy() {
         handler.removeCallbacks(updateTask)
-        indicator?.let { view -> runCatching { windowManager.removeView(view) } }
-        indicator = null
+        overlay?.let { view -> runCatching { windowManager.removeView(view) } }
+        overlay = null
         super.onDestroy()
     }
 
