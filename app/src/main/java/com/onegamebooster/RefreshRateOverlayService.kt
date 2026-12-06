@@ -73,21 +73,17 @@ class RefreshRateOverlayService : Service() {
         header.addView(close, LinearLayout.LayoutParams(dp(28), dp(28)))
         root.addView(header)
 
-        val status = TextView(this).apply {
-            text = "●  ДЕМО-МОДУЛЬ ГОТОВ"
+        root.addView(TextView(this).apply {
+            text = "●  ПАНЕЛЬ АКТИВНА"
             textSize = 12f
             setTextColor(Color.rgb(116, 220, 177))
             setPadding(0, dp(7), 0, dp(3))
-        }
-        root.addView(status)
-
-        val description = TextView(this).apply {
-            text = "Тестовое отслеживание объектов"
+        })
+        root.addView(TextView(this).apply {
+            text = "ИИ распознаёт выбранные изображения"
             textSize = 12f
             setTextColor(Color.rgb(196, 205, 222))
-        }
-        root.addView(description)
-
+        })
         rateText = TextView(this).apply {
             text = "-- Гц  ·  цель 120 FPS"
             textSize = 13f
@@ -96,45 +92,36 @@ class RefreshRateOverlayService : Service() {
             setTypeface(typeface, Typeface.BOLD)
         }
         root.addView(rateText)
-
-        val demo = Button(this).apply {
-            text = "Открыть ИИ-демо"
+        val aiButton = Button(this).apply {
+            text = "Открыть ИИ-анализ"
             isAllCaps = false
             setOnClickListener {
-                val intent = Intent(this@RefreshRateOverlayService, MotionDemoActivity::class.java)
+                val intent = Intent(this@RefreshRateOverlayService, VisionAiActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 runCatching { startActivity(intent) }
             }
         }
-        root.addView(demo, LinearLayout.LayoutParams(-1, dp(42)))
-
-        val hint = TextView(this).apply {
-            text = "Панель не анализирует Fortnite и не ищет игроков."
+        root.addView(aiButton, LinearLayout.LayoutParams(-1, dp(42)))
+        root.addView(TextView(this).apply {
+            text = "Анализирует выбранные фото, не Fortnite."
             textSize = 10f
             setTextColor(Color.rgb(151, 161, 181))
             setPadding(0, dp(7), 0, 0)
-        }
-        root.addView(hint)
+        })
         overlay = root
 
         val params = WindowManager.LayoutParams(
-            dp(248),
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-            else
-                @Suppress("DEPRECATION")
-                WindowManager.LayoutParams.TYPE_PHONE,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            dp(248), WindowManager.LayoutParams.WRAP_CONTENT,
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.END
             x = dp(10)
             y = dp(100)
         }
-        runCatching { windowManager.addView(root, params) }
-            .onFailure { stopSelf() }
+        runCatching { windowManager.addView(root, params) }.onFailure { stopSelf() }
         handler.post(updateTask)
     }
 
@@ -152,28 +139,21 @@ class RefreshRateOverlayService : Service() {
             val channel = NotificationChannel(channelId, "Плавающая панель One Game Booster", NotificationManager.IMPORTANCE_LOW)
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
-        val notification = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            Notification.Builder(this, channelId)
-        } else {
-            @Suppress("DEPRECATION")
-            Notification.Builder(this)
-        }.setSmallIcon(android.R.drawable.ic_menu_info_details)
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Notification.Builder(this, channelId)
+            else @Suppress("DEPRECATION") Notification.Builder(this)
+        val notification = builder.setSmallIcon(android.R.drawable.ic_menu_info_details)
             .setContentTitle("One Game Booster")
             .setContentText("Плавающая панель включена")
-            .setOngoing(true)
-            .build()
-        if (Build.VERSION.SDK_INT >= 34) {
-            startForeground(7, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        } else {
-            startForeground(7, notification)
-        }
+            .setOngoing(true).build()
+        if (Build.VERSION.SDK_INT >= 34) startForeground(7, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        else startForeground(7, notification)
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     override fun onDestroy() {
         handler.removeCallbacks(updateTask)
-        overlay?.let { view -> runCatching { windowManager.removeView(view) } }
+        overlay?.let { runCatching { windowManager.removeView(it) } }
         overlay = null
         super.onDestroy()
     }
