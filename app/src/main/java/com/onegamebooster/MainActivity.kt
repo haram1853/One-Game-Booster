@@ -146,8 +146,8 @@ class MainActivity : Activity() {
                     text = "Играть"
                     isAllCaps = false
                     setOnClickListener {
-                        selectedPackage = info.packageName
-                        val intent = packageManager.getLaunchIntentForPackage(info.packageName)
+                        selectedPackage = info.activityInfo.packageName
+                        val intent = packageManager.getLaunchIntentForPackage(info.activityInfo.packageName)
                         if (intent != null) startActivity(intent) else toast("Не удалось запустить приложение")
                     }
                 }
